@@ -62,6 +62,7 @@ let enginesParallelism: Int = {
 
 private func runFuzz(
     duration: Duration,
+    coverageStrategy: CoverageStrategy,
     check: @escaping @Sendable (Variation) -> Bool?
 ) async -> SolveOutcome {
     let discards = OSAllocatedUnfairLock(initialState: 0)
@@ -72,6 +73,7 @@ private func runFuzz(
         let result = try await fuzz(
             duration: duration,
             persistence: .ephemeral,
+            coverageStrategy: coverageStrategy,
             parallelism: enginesParallelism,
             plugins: { [.corpusMutation(), .stopOnFirstFailure(reason: .custom("counterexample_found"))] }
         ) { (input: Variation) in
@@ -97,11 +99,29 @@ private func runFuzz(
     }
 }
 
-public enum SolveError: Error { case unknownProperty(String), badMutant(Int) }
+public enum SolveError: Error { case unknownProperty(String), badMutant(Int), unknownStrategy(String) }
+
+/// The PTK coverage strategies this workload exposes as ETNA strategy names.
+/// `ptk` stays as a back-compat alias for the default (`.pathTrie`).
+public func coverageStrategy(named name: String) throws -> CoverageStrategy {
+    switch name {
+    case "ptk", "ptk-pathtrie": return .pathTrie
+    case "ptk-signaturematch": return .signatureMatch
+    case "ptk-newedge": return .newEdge
+    case "ptk-hitcountbuckets": return .hitCountBuckets
+    default: throw SolveError.unknownStrategy(name)
+    }
+}
 
 /// Coverage-guided solve: search for a variation that breaks `property` under the
-/// given table. `mutant` selects a table from `mutateTable` (nil → clean).
-public func solve(property: String, mutant: Int?, duration: Duration) async throws -> SolveOutcome {
+/// given table, judging novelty with `coverageStrategy`. `mutant` selects a table
+/// from `mutateTable` (nil → clean).
+public func solve(
+    property: String,
+    mutant: Int?,
+    duration: Duration,
+    coverageStrategy: CoverageStrategy = .pathTrie
+) async throws -> SolveOutcome {
     guard property == "SSNI" else { throw SolveError.unknownProperty(property) }
     let table: Table
     if let m = mutant {
@@ -110,7 +130,7 @@ public func solve(property: String, mutant: Int?, duration: Duration) async thro
     } else {
         table = defaultTable
     }
-    return await runFuzz(duration: duration, check: { propSSNI(table, $0) })
+    return await runFuzz(duration: duration, coverageStrategy: coverageStrategy, check: { propSSNI(table, $0) })
 }
 
 // MARK: - Sampling (cross-language `sample` capability)
