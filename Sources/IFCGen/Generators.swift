@@ -205,7 +205,7 @@ extension Variation: MutatorProviding {
     public static var defaultMutator: Mutator<Variation> {
         Mutator(
             seeds: ifcSeeds,
-            mutate: { mutateVariation($0) },
+            mutate: { v, rng in mutateVariation(v).randomElement(using: &rng) ?? v },
             generate: { genVariation(&$0) }
         )
     }

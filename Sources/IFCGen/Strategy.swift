@@ -75,7 +75,7 @@ private func runFuzz(
             persistence: .ephemeral,
             coverageStrategy: coverageStrategy,
             parallelism: enginesParallelism,
-            plugins: { [.corpusMutation(), .stopOnFirstFailure(reason: .custom("counterexample_found"))] }
+            plugins: { [.stopOnFirstFailure(reason: .custom("counterexample_found"))] }
         ) { (input: Variation) in
             switch check(input) {
             case .some(false): throw PropertyViolation(wire: wireVariation(input))
