@@ -73,7 +73,7 @@ private func runFuzz(
         let result = try await fuzz(
             duration: duration,
             persistence: .ephemeral,
-            coverageStrategy: coverageStrategy,
+            scheduler: MutationScheduler.weightedPool(coverageStrategy: coverageStrategy),
             parallelism: enginesParallelism,
             plugins: { [.stopOnFirstFailure(reason: .custom("counterexample_found"))] }
         ) { (input: Variation) in
